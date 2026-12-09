@@ -1,0 +1,12 @@
+# Dependencias y builds (se regeneran con npm install / npm run build)
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+
+# Capturas y comprobaciones locales
+captures/
+shots/
+.freebuff/
+
+# Archivos temporales del agente
+scripts/tmp-*.mjs

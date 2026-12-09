@@ -1,0 +1,97 @@
+/* Componentes visuales y radar de estilo, en JavaScript puro.
+   Generan el mismo HTML y las mismas clases CSS que Bits.tsx y Radar.tsx. */
+(function (global) {
+  'use strict';
+
+  function escapeHtml(s) {
+    return String(s === undefined || s === null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function card(children, className) {
+    return '<div class="card' + (className ? ' ' + className : '') + '">' + children + '</div>';
+  }
+
+  function badge(children, tone) {
+    return '<span class="badge badge-' + (tone || 'neutral') + '">' + children + '</span>';
+  }
+
+  function stat(label, value, hint) {
+    return '<div class="stat"><span class="stat-value">' + value + '</span>' +
+      '<span class="stat-label">' + escapeHtml(label) + '</span>' +
+      (hint ? '<span class="stat-hint">' + escapeHtml(hint) + '</span>' : '') + '</div>';
+  }
+
+  function scoreBar(label, value) {
+    var pct = Math.max(4, Math.min(100, value));
+    return '<div class="score-row"><div class="score-head"><span>' + escapeHtml(label) + '</span>' +
+      '<span class="mono">' + value + '</span></div>' +
+      '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
+  }
+
+  function sectionHead(kicker, title, actionHtml) {
+    return '<div class="section-head"><div>' +
+      (kicker ? '<p class="kicker">' + escapeHtml(kicker) + '</p>' : '') +
+      '<h2>' + escapeHtml(title) + '</h2></div>' + (actionHtml || '') + '</div>';
+  }
+
+  function radar(scores, size) {
+    size = size || 300;
+    var axes = [
+      { key: 'aggression', label: 'Ataque' },
+      { key: 'tactics', label: 'Táctica' },
+      { key: 'opening', label: 'Apertura' },
+      { key: 'endgame', label: 'Finales' },
+      { key: 'solidity', label: 'Solidez' },
+      { key: 'risk', label: 'Riesgo' }
+    ];
+    var cx = size / 2, cy = size / 2, radius = size * 0.33;
+    function angle(i) { return (Math.PI * 2 * i) / axes.length - Math.PI / 2; }
+    function point(i, value) {
+      var r = (value / 100) * radius;
+      return (cx + Math.cos(angle(i)) * r).toFixed(1) + ',' + (cy + Math.sin(angle(i)) * r).toFixed(1);
+    }
+    var polygon = axes.map(function (a, i) { return point(i, scores[a.key]); }).join(' ');
+    var rings = [25, 50, 75, 100];
+    var html = '<svg viewBox="0 0 ' + size + ' ' + size + '" class="radar" role="img" aria-label="Perfil de estilo">';
+    rings.forEach(function (r) {
+      var pts = axes.map(function (_, i) {
+        var a = angle(i);
+        return (cx + Math.cos(a) * ((r / 100) * radius)).toFixed(1) + ',' + (cy + Math.sin(a) * ((r / 100) * radius)).toFixed(1);
+      }).join(' ');
+      html += '<polygon points="' + pts + '" class="radar-ring"></polygon>';
+    });
+    axes.forEach(function (_, i) {
+      var a = angle(i);
+      html += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + Math.cos(a) * radius).toFixed(1) +
+        '" y2="' + (cy + Math.sin(a) * radius).toFixed(1) + '" class="radar-spoke"></line>';
+    });
+    html += '<polygon points="' + polygon + '" class="radar-area"></polygon>';
+    axes.forEach(function (a, i) {
+      var parts = point(i, scores[a.key]).split(',');
+      html += '<circle cx="' + parts[0] + '" cy="' + parts[1] + '" r="3.4" class="radar-dot"></circle>';
+    });
+    axes.forEach(function (a, i) {
+      var ang = angle(i);
+      var lx = cx + Math.cos(ang) * (radius + 26);
+      var ly = cy + Math.sin(ang) * (radius + 22);
+      var anchor = Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end';
+      html += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" class="radar-label" text-anchor="' + anchor +
+        '" dominant-baseline="middle">' + escapeHtml(a.label) + '</text>';
+    });
+    html += '</svg>';
+    return html;
+  }
+
+  global.Gambito = global.Gambito || {};
+  global.Gambito.bits = {
+    escapeHtml: escapeHtml,
+    card: card,
+    badge: badge,
+    stat: stat,
+    scoreBar: scoreBar,
+    sectionHead: sectionHead,
+    radar: radar
+  };
+})(window);
