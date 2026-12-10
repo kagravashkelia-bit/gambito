@@ -26,7 +26,7 @@
       '<button data-mode="login" class="active">Entrar</button>' +
       '<button data-mode="register">Crear cuenta</button></div>' +
       '<form data-role="form" class="account-form">' +
-      '<label data-role="name-row" style="display:none">Nombre<input data-role="name" placeholder="Tu nombre" autocomplete="name"></label>' +
+      '<label data-role="name-row" class="hidden">Nombre<input data-role="name" placeholder="Tu nombre" autocomplete="name"></label>' +
       '<label>Correo<input data-role="email" type="email" placeholder="tu@correo.com" autocomplete="email"></label>' +
       '<label>Contraseña<input data-role="password" type="password" placeholder="Mínimo 6 caracteres" autocomplete="current-password"></label>' +
       '<button class="btn primary" data-role="submit" type="submit">Entrar</button></form>' +
@@ -57,7 +57,7 @@
     function setMode(m) {
       mode = m;
       tabs.forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-mode') === m); });
-      overlay.querySelector('[data-role="name-row"]').style.display = m === 'register' ? '' : 'none';
+      overlay.querySelector('[data-role="name-row"]').classList.toggle('hidden', m !== 'register');
       submit.textContent = m === 'register' ? 'Crear mi cuenta' : 'Entrar';
       passEl.setAttribute('autocomplete', m === 'register' ? 'new-password' : 'current-password');
       say('');

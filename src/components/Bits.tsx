@@ -18,6 +18,13 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   );
 }
 
+/* Ancho cuantizado a pasos de 5% → clase CSS, sin style inline (CSP). */
+export function barWidthClass(pct: number): string {
+  const n = Number.isFinite(pct) ? pct : 0;
+  const step = Math.max(0, Math.min(100, Math.round(n / 5) * 5));
+  return `bar-fill-w${step}`;
+}
+
 export function ScoreBar({ label, value }: { label: string; value: number }) {
   return (
     <div className="score-row">
@@ -26,7 +33,7 @@ export function ScoreBar({ label, value }: { label: string; value: number }) {
         <span className="mono">{value}</span>
       </div>
       <div className="bar">
-        <div className="bar-fill" style={{ width: `${Math.max(4, Math.min(100, value))}%` }} />
+        <div className={`bar-fill ${barWidthClass(Math.max(4, Math.min(100, value)))}`} />
       </div>
     </div>
   );

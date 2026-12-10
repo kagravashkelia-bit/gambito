@@ -18,6 +18,13 @@
   function safeClass(cls) {
     return String(cls || '').replace(/[^a-zA-Z0-9 _-]/g, '').trim();
   }
+  /* Ancho cuantizado a pasos de 5% → clase CSS, sin style inline (CSP). */
+  function barWidthClass(pct) {
+    var n = Number(pct);
+    if (!isFinite(n)) n = 0;
+    var step = Math.max(0, Math.min(100, Math.round(n / 5) * 5));
+    return 'bar-fill-w' + step;
+  }
 
   function card(children, className) {
     var cls = safeClass(className);
@@ -40,7 +47,7 @@
     var pct = Math.max(4, Math.min(100, num));
     return '<div class="score-row"><div class="score-head"><span>' + escapeHtml(label) + '</span>' +
       '<span class="mono">' + num + '</span></div>' +
-      '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
+      '<div class="bar"><div class="bar-fill ' + barWidthClass(pct) + '"></div></div></div>';
   }
 
   function sectionHead(kicker, title, actionHtml) {
@@ -99,6 +106,7 @@
 
   global.Gambito = global.Gambito || {};
   global.Gambito.bits = {
+    barWidthClass: barWidthClass,
     escapeHtml: escapeHtml,
     card: card,
     badge: badge,

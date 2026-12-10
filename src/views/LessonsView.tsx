@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import { Board } from '../components/Board';
-import { Badge, Card, SectionHead } from '../components/Bits';
+import { Badge, Card, SectionHead, barWidthClass } from '../components/Bits';
 import { lessonsForElo } from '../lib/content';
 import { recordLesson } from '../lib/storage';
 import type { StyleProfile } from '../lib/types';
@@ -83,7 +83,7 @@ export function LessonsView({ profile, doneIds, onProgress }: Props) {
             <div className="card-title">
               <span>Paso {step} de {lesson.steps.length}</span>
               <div className="bar slim">
-                <div className="bar-fill" style={{ width: `${(step / lesson.steps.length) * 100}%` }} />
+                <div className={`bar-fill ${barWidthClass((step / lesson.steps.length) * 100)}`} />
               </div>
             </div>
             {currentStep ? (

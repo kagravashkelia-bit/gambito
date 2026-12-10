@@ -83,7 +83,7 @@
             '<div><strong data-role="top-name"></strong><span data-role="top-sub"></span></div>' +
             '<span data-role="top-acc"></span></div>' +
             '<div class="analysis-board-row"><div class="eval-bar" data-role="eval-bar" title="Ventaja de las blancas"><div class="eval-bar-fill" data-role="eval-fill"></div><span class="eval-bar-val" data-role="eval-val"></span></div>' +
-            '<div data-role="board" style="flex:1"></div></div>' +
+            '<div data-role="board" class="flex-grow"></div></div>' +
             '<div class="player-bar"><span class="player-avatar you" data-role="bottom-avatar">♟</span>' +
             '<div><strong data-role="bottom-name"></strong><span data-role="bottom-sub"></span></div>' +
             '<span data-role="bottom-acc"></span></div>' +
@@ -93,9 +93,9 @@
               '<button class="btn ghost small" data-act="next" title="Siguiente">▶</button>' +
               '<button class="btn ghost small" data-act="end" title="Final">⏭</button>' +
               '<span class="mono muted" data-role="ply-label"></span>' +
-              '<button class="btn ghost small" style="margin-left:auto" data-act="flip">Girar tablero</button>' +
+              '<button type="button" class="btn ghost small push-right" data-act="flip">Girar tablero</button>' +
             '</div>' +
-            '<div class="card" style="margin-top:14px"><div class="card-title"><span>Evaluación</span><span class="mono muted" data-role="eval-head"></span></div>' +
+            '<div class="card gap-top-md"><div class="card-title"><span>Evaluación</span><span class="mono muted" data-role="eval-head"></span></div>' +
             '<div data-role="chart"></div></div>' +
           '</div>' +
           '<div class="game-side">' +
@@ -131,7 +131,7 @@
       var html = '';
       if (srcMode === 'pgn') {
         html = '<textarea data-role="pgn" rows="7" class="pgn-textarea" placeholder=\'[Event "Partida"]&#10;[White "Tú"]&#10;[Black "Rival"]&#10;&#10;1. e4 e5 2. Nf3 Nc6 *\'></textarea>' +
-          '<div class="row-actions" style="margin-top:10px"><button class="btn primary" data-act="run-pgn">Analizar PGN</button>' +
+          '<div class="row-actions gap-top-sm"><button type="button" class="btn primary" data-act="run-pgn">Analizar PGN</button>' +
           '<button class="btn ghost" data-act="run-demo">Analizar partida de ejemplo</button></div>';
       } else if (srcMode === 'lichess') {
         html = '<form data-role="lichess-form" class="connect-form"><input data-role="lichess-url" placeholder="https://lichess.org/AbCd1234 (o el ID de 8 caracteres)" aria-label="Enlace o ID de Lichess">' +
@@ -311,8 +311,9 @@
 
       var cp = result.evals[ply];
       var pctW = evalBarPct(cp || 0);
-      els['eval-fill'].style.height = (orientation === 'w' ? pctW : 100 - pctW) + '%';
-      els['eval-fill'].style.background = orientation === 'w' ? 'linear-gradient(180deg,#f2ead9,#d8cfba)' : '#3a332a';
+      var hPct = orientation === 'w' ? pctW : 100 - pctW;
+      var hStep = Math.max(0, Math.min(100, Math.round(hPct / 5) * 5));
+      els['eval-fill'].className = 'eval-bar-fill eval-fill-h' + hStep + (orientation === 'w' ? ' eval-fill-w' : ' eval-fill-b');
       els['eval-val'].textContent = fmtEval(cp);
 
       var last = ply > 0 ? result.moves[ply - 1] : null;
@@ -360,7 +361,7 @@
         '<text x="' + (W - 4) + '" y="14" fill="#b8a888" font-size="11" text-anchor="end">Blancas</text>' +
         '<text x="' + (W - 4) + '" y="' + (H - 6) + '" fill="#b8a888" font-size="11" text-anchor="end">Negras</text>' +
         '</svg>' +
-        '<p class="muted" style="font-size:0.82rem;margin:6px 0 0">Eje vertical ±6,0 (saturado). ' +
+        '<p class="muted axis-note">Eje vertical ±6,0 (saturado). ' +
         (result.hasLichessEvals ? 'Evaluaciones [%eval] servidas por Lichess.' : 'Evaluaciones del motor local (profundidad 2).') + '</p>';
     }
 
@@ -376,7 +377,7 @@
         '<div class="card-title"><span>Resumen</span>' + B.badge(esc(result.result || '*'), 'accent') + '</div>' +
         sideRow(h.white || 'Blancas', h.whiteElo, result.white, 'w') +
         sideRow(h.black || 'Negras', h.blackElo, result.black, 'b') +
-        '<p class="fineprint" style="margin-top:10px">' +
+        '<p class="fineprint gap-top-sm">' +
         (result.hasLichessEvals
           ? 'Evaluaciones traídas de Lichess ([%eval]). Precisión y clasificación calculadas con el mismo criterio de caída de probabilidad de victoria que usa Lichess.'
           : 'Sin [%eval] en el PGN: análisis con el motor local de Gambito (profundidad 2). Descarga la partida desde Lichess con evals para ver el análisis del servidor.') +
@@ -412,7 +413,7 @@
         '<span>Prob. blancas ' + p.winAfter + '%</span>' +
         '<span>CPL ' + p.cpl + ' cp</span>' +
         '<span>Caída ' + p.drop + '%</span></div>' +
-        (bestTxt ? '<p class="card-text" style="margin-top:10px">' + bestTxt + '</p>' : '') +
+        (bestTxt ? '<p class="card-text gap-top-sm">' + bestTxt + '</p>' : '') +
         (move.captured ? '<p class="muted">Captura: ' + esc(move.san) + '.</p>' : ''));
     }
 

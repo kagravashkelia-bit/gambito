@@ -1755,3 +1755,58 @@ h1, h2, h3 {
 .file-input {
   margin: 8px 0;
 }
+
+/* --- Utilidades sin estilos inline (para poder retirar 'unsafe-inline'
+   de la CSP: S5734). Anchos de barra cuantizados a pasos de 5%: basta
+   para porcentajes y deja fuera valores dinámicos arbitrarios. --- */
+.hidden { display: none !important; }
+.flex-grow { flex: 1; min-width: 0; }
+.push-right { margin-left: auto; }
+.gap-top-sm { margin-top: 10px; }
+.gap-top-md { margin-top: 14px; }
+.gap-top-lg { margin-top: 18px; }
+.axis-note { font-size: 0.82rem; margin: 6px 0 0; }
+.bar-fill-w0 { width: 0%; }
+.bar-fill-w5 { width: 5%; }
+.bar-fill-w10 { width: 10%; }
+.bar-fill-w15 { width: 15%; }
+.bar-fill-w20 { width: 20%; }
+.bar-fill-w25 { width: 25%; }
+.bar-fill-w30 { width: 30%; }
+.bar-fill-w35 { width: 35%; }
+.bar-fill-w40 { width: 40%; }
+.bar-fill-w45 { width: 45%; }
+.bar-fill-w50 { width: 50%; }
+.bar-fill-w55 { width: 55%; }
+.bar-fill-w60 { width: 60%; }
+.bar-fill-w65 { width: 65%; }
+.bar-fill-w70 { width: 70%; }
+.bar-fill-w75 { width: 75%; }
+.bar-fill-w80 { width: 80%; }
+.bar-fill-w85 { width: 85%; }
+.bar-fill-w90 { width: 90%; }
+.bar-fill-w95 { width: 95%; }
+.bar-fill-w100 { width: 100%; }
+.eval-fill-w { background: linear-gradient(180deg, #f2ead9, #d8cfba); }
+.eval-fill-b { background: #3a332a; }
+.eval-fill-h0 { height: 0%; }
+.eval-fill-h5 { height: 5%; }
+.eval-fill-h10 { height: 10%; }
+.eval-fill-h15 { height: 15%; }
+.eval-fill-h20 { height: 20%; }
+.eval-fill-h25 { height: 25%; }
+.eval-fill-h30 { height: 30%; }
+.eval-fill-h35 { height: 35%; }
+.eval-fill-h40 { height: 40%; }
+.eval-fill-h45 { height: 45%; }
+.eval-fill-h50 { height: 50%; }
+.eval-fill-h55 { height: 55%; }
+.eval-fill-h60 { height: 60%; }
+.eval-fill-h65 { height: 65%; }
+.eval-fill-h70 { height: 70%; }
+.eval-fill-h75 { height: 75%; }
+.eval-fill-h80 { height: 80%; }
+.eval-fill-h85 { height: 85%; }
+.eval-fill-h90 { height: 90%; }
+.eval-fill-h95 { height: 95%; }
+.eval-fill-h100 { height: 100%; }

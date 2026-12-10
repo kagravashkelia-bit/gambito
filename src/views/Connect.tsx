@@ -68,7 +68,7 @@ export function Connect({ onProfile, onCancel, hasProfile }: Props) {
         </a>
         <div className="nav-actions">
           {hasProfile && onCancel && (
-            <button className="btn ghost" onClick={onCancel}>
+            <button type="button" className="btn ghost" onClick={onCancel}>
               Volver a mi perfil
             </button>
           )}
@@ -96,7 +96,7 @@ export function Connect({ onProfile, onCancel, hasProfile }: Props) {
               <a className="btn primary" href="#conectar">
                 Analizar mis partidas
               </a>
-              <button className="btn ghost" onClick={demo}>
+              <button type="button" className="btn ghost" onClick={demo}>
                 Ver con perfil de ejemplo
               </button>
             </div>
@@ -139,12 +139,14 @@ export function Connect({ onProfile, onCancel, hasProfile }: Props) {
               </p>
               <div className="platform-tabs">
                 <button
+                  type="button"
                   className={platform === 'lichess' ? 'active' : ''}
                   onClick={() => setPlatform('lichess')}
                 >
                   <span className="platform-dot lichess" /> Lichess
                 </button>
                 <button
+                  type="button"
                   className={platform === 'chess.com' ? 'active' : ''}
                   onClick={() => setPlatform('chess.com')}
                 >
@@ -155,7 +157,7 @@ export function Connect({ onProfile, onCancel, hasProfile }: Props) {
                 className="connect-form"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  analyze();
+                  void analyze();
                 }}
               >
                 <input
@@ -165,7 +167,7 @@ export function Connect({ onProfile, onCancel, hasProfile }: Props) {
                   aria-label="Nombre de usuario"
                   disabled={Boolean(status)}
                 />
-                <button className="btn primary" disabled={Boolean(status)}>
+                <button type="submit" className="btn primary" disabled={Boolean(status)} aria-busy={Boolean(status)}>
                   {status ? 'Analizando…' : 'Construir mi perfil'}
                 </button>
               </form>

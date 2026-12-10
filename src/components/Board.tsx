@@ -48,6 +48,17 @@ export function Board({ fen, orientation = 'w', onMove, lastMove, interactive = 
     setPendingPromotion(null);
   }, [fen]);
 
+  /* El overlay de coronación ya no depende de clics en divs: Escape lo
+     cancela por teclado (S4370: elementos interactivos no nativos). */
+  useEffect(() => {
+    if (!pendingPromotion) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPendingPromotion(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pendingPromotion]);
+
   const board = chess.board();
   const turn = chess.turn();
   const inCheck = chess.isCheck();
@@ -161,13 +172,16 @@ export function Board({ fen, orientation = 'w', onMove, lastMove, interactive = 
           }),
         )}
         {pendingPromotion && (
-          <div className="promo-overlay" onClick={() => setPendingPromotion(null)}>
-            <div className="promo-card" onClick={(e) => e.stopPropagation()}>
+          <div className="promo-overlay">
+            <div className="promo-card" role="dialog" aria-modal="true" aria-label="Elige pieza de coronación">
               <p>Elige pieza</p>
               <div className="promo-options">
                 {['q', 'r', 'b', 'n'].map((p) => (
                   <button
+                    type="button"
                     key={p}
+                    autoFocus={p === 'q'}
+                    aria-label={`Coronar como ${p}`}
                     onClick={() => {
                       onMove?.(pendingPromotion.from, pendingPromotion.to, p);
                       setPendingPromotion(null);

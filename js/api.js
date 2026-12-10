@@ -56,8 +56,23 @@
     return m ? m[1] : undefined;
   }
 
+  /* Barrido lineal sin regex (la expresión con backtracking era la
+     señalada por S2486: riesgo ReDoS ante PGN hostil). */
   function stripMeta(pgn) {
-    return pgn.replace(/\[[^\]]*\]\s*/g, '').trim();
+    var out = '';
+    var i = 0;
+    while (i < pgn.length) {
+      if (pgn[i] === '[') {
+        var close = pgn.indexOf(']', i);
+        if (close === -1) { out += pgn.slice(i); break; }
+        i = close + 1;
+        while (i < pgn.length && /\s/.test(pgn[i])) i++;
+      } else {
+        out += pgn[i];
+        i++;
+      }
+    }
+    return out.trim();
   }
 
   async function fetchLichess(username) {

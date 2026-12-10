@@ -1,4 +1,4 @@
-import { Badge, Card, ScoreBar, SectionHead, Stat } from '../components/Bits';
+import { Badge, Card, ScoreBar, SectionHead, Stat, barWidthClass } from '../components/Bits';
 import { Radar } from '../components/Radar';
 import type { Progress, StyleProfile } from '../lib/types';
 
@@ -157,7 +157,7 @@ export function Dashboard({
                     </div>
                     <div className="opening-bar">
                       <div className="bar">
-                        <div className="bar-fill" style={{ width: `${Math.max(6, score * 100)}%` }} />
+                        <div className={`bar-fill ${barWidthClass(Math.max(6, score * 100))}`} />
                       </div>
                       <span className="mono">{Math.round(score * 100)}%</span>
                     </div>

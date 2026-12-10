@@ -36,8 +36,24 @@ function safeArchiveUrl(u: string): string | null {
     return null;
   }
 }
+/* Quita las cabeceras PGN [Clase "…"] con un barrido lineal, sin regex:
+   la expresión anterior con backtracking era vulnerable a ReDoS ante
+   entradas hostiles (S2486). */
 function stripMeta(pgn: string): string {
-  return pgn.replace(/\[[^\]]*\]\s*/g, '').trim();
+  let out = '';
+  let i = 0;
+  while (i < pgn.length) {
+    if (pgn[i] === '[') {
+      const close = pgn.indexOf(']', i);
+      if (close === -1) break; // resto es juego (o basura) tras un '[' sin cierre
+      i = close + 1;
+      while (i < pgn.length && /\s/.test(pgn[i])) i++;
+    } else {
+      out += pgn[i];
+      i++;
+    }
+  }
+  return out.trim();
 }
 
 const FETCH_TIMEOUT_MS = 20000;

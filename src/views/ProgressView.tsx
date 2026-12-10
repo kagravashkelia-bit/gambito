@@ -33,7 +33,7 @@ export function ProgressView({ profile, progress }: Props) {
           ) : (
             <p className="muted">Resuelve tu primera táctica para ver aquí tus motivos dominados.</p>
           )}
-          <div className="card-title" style={{ marginTop: 18 }}>
+          <div className="card-title gap-top-lg">
             <span>Pendientes de fijar</span>
           </div>
           {progress.tacticsFailed.length ? (

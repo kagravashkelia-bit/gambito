@@ -101,7 +101,7 @@
         return '<div class="opening-row"><div class="opening-info"><strong>' + esc(o.name) + '</strong>' +
           '<span class="mono muted">' + (o.color === 'w' ? 'blancas' : 'negras') + ' · ' + esc(o.san) + ' · ' +
           o.count + (o.count === 1 ? ' vez' : ' veces') + '</span></div>' +
-          '<div class="opening-bar"><div class="bar"><div class="bar-fill" style="width:' + Math.max(6, score * 100) + '%"></div></div>' +
+          '<div class="opening-bar"><div class="bar"><div class="bar-fill ' + B.barWidthClass(Math.max(6, score * 100)) + '"></div></div>' +
           '<span class="mono">' + Math.round(score * 100) + '%</span></div></div>';
       }).join('') + '</div>';
     } else {
@@ -401,7 +401,7 @@
         state === 'solved' ? 'accent' : state === 'failed' ? 'warn' : 'neutral');
       var fb = container.querySelector('[data-role="feedback"]');
       fb.innerHTML = feedback ? '<p class="feedback">' + esc(feedback) + '</p>' : '';
-      container.querySelector('[data-act="give-up"]').style.display = state === 'playing' ? '' : 'none';
+      container.querySelector('[data-act="give-up"]').classList.toggle('hidden', state !== 'playing');
       container.querySelector('[data-role="why"]').textContent = t.why;
       container.querySelector('[data-role="real"]').innerHTML = '<strong>En tu rango:</strong> ' + esc(t.realGames);
       container.querySelector('[data-role="list"]').innerHTML = pool.map(function (x, i) {
@@ -543,7 +543,8 @@
       container.querySelector('[data-role="intro"]').textContent = l.intro;
       container.querySelector('[data-role="step-label"]').textContent = 'Paso ' + step + ' de ' + l.steps.length;
       var bar = container.querySelector('[data-role="step-bar"]');
-      bar.style.width = (step / l.steps.length) * 100 + '%';
+      bar.classList.remove.apply(bar.classList, Array.from(bar.classList).filter(function (c) { return c.indexOf('bar-fill-w') === 0; }));
+      bar.classList.add(B.barWidthClass((step / l.steps.length) * 100));
       var current = step > 0 ? l.steps[step - 1] : null;
       var body = container.querySelector('[data-role="step-body"]');
       body.innerHTML = current
@@ -620,7 +621,7 @@
       '<div class="two-col">' +
       B.card('<div class="card-title"><span>Motivos dominados</span></div>' +
         chips(progress.tacticsSolved, 'accent', 'Resuelve tu primera táctica para ver aquí tus motivos dominados.') +
-        '<div class="card-title" style="margin-top:18px"><span>Pendientes de fijar</span></div>' +
+        '<div class="card-title gap-top-lg"><span>Pendientes de fijar</span></div>' +
         chips(progress.tacticsFailed, 'warn', 'Nada fallado todavía. Cuando falles un motivo, lo repetiremos hasta fijarlo.')) +
       B.card('<div class="card-title"><span>Tu ADN actual</span>' + B.badge(profile.rating + ' Elo') + '</div>' +
         '<p class="card-text">' + esc(profile.summary) + '</p>' +
