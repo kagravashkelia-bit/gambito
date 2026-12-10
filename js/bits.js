@@ -9,24 +9,37 @@
       .replace(/"/g, '&quot;');
   }
 
+  /* Helpers de componentes: `children`/`value` son contenido HTML de
+     confianza (plantillas propias); los datos de usuario (nombres,
+     correos, URLs) deben pasarse SIEMPRE por escapeHtml — se hace así
+     en todas las vistas. `tone`/`className` se validan contra lista. */
+  var TONES = { neutral: 1, accent: 1, warn: 1, brilliant: 1, best: 1, good: 1, book: 1, inaccuracy: 1, mistake: 1, blunder: 1, danger: 1 };
+  function safeTone(tone) { return TONES[tone] ? tone : 'neutral'; }
+  function safeClass(cls) {
+    return String(cls || '').replace(/[^a-zA-Z0-9 _-]/g, '').trim();
+  }
+
   function card(children, className) {
-    return '<div class="card' + (className ? ' ' + className : '') + '">' + children + '</div>';
+    var cls = safeClass(className);
+    return '<div class="card' + (cls ? ' ' + cls : '') + '">' + children + '</div>';
   }
 
   function badge(children, tone) {
-    return '<span class="badge badge-' + (tone || 'neutral') + '">' + children + '</span>';
+    return '<span class="badge badge-' + safeTone(tone) + '">' + children + '</span>';
   }
 
   function stat(label, value, hint) {
-    return '<div class="stat"><span class="stat-value">' + value + '</span>' +
+    return '<div class="stat"><span class="stat-value">' + escapeHtml(value) + '</span>' +
       '<span class="stat-label">' + escapeHtml(label) + '</span>' +
       (hint ? '<span class="stat-hint">' + escapeHtml(hint) + '</span>' : '') + '</div>';
   }
 
   function scoreBar(label, value) {
-    var pct = Math.max(4, Math.min(100, value));
+    var num = Number(value);
+    if (!isFinite(num)) num = 0;
+    var pct = Math.max(4, Math.min(100, num));
     return '<div class="score-row"><div class="score-head"><span>' + escapeHtml(label) + '</span>' +
-      '<span class="mono">' + value + '</span></div>' +
+      '<span class="mono">' + num + '</span></div>' +
       '<div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
   }
 

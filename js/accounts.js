@@ -45,7 +45,25 @@
     writeUsers(users);
   }
   function uid() {
-    return 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    return 'u' + randomToken(9);
+  }
+  function randomToken(bytes) {
+    var arr = new Uint8Array(bytes);
+    if (global.crypto && global.crypto.getRandomValues) {
+      global.crypto.getRandomValues(arr);
+    } else {
+      for (var i = 0; i < arr.length; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    return Array.prototype.map.call(arr, function (b) {
+      return ('00' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+  function timingSafeEqual(a, b) {
+    a = String(a); b = String(b);
+    if (a.length !== b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+    return diff === 0;
   }
 
   /* ---------- claves de datos por cuenta ---------- */
@@ -76,11 +94,17 @@
   }
 
   /* ---------- sesión ---------- */
+  /* La sesión guarda solo el userId (sin tokens) y caduca a los 30 días. */
+  var SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   function currentUser() {
     try {
       var raw = localStorage.getItem(SESSION_KEY);
       if (!raw) return guestUser();
       var sess = JSON.parse(raw);
+      if (sess.at && Date.now() - sess.at > SESSION_TTL_MS) {
+        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+        return guestUser();
+      }
       var user = findUser(sess.userId);
       return user || guestUser();
     } catch (e) { return guestUser(); }
@@ -97,22 +121,27 @@
   }
 
   /* ---------- contraseñas (hash con sal, SHA-256) ---------- */
-  async function hashPassword(password, salt) {
-    var data = salt + ':' + password;
-    if (global.crypto && global.crypto.subtle) {
-      var buf = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
-      return Array.prototype.map.call(new Uint8Array(buf), function (b) {
-        return ('00' + b.toString(16)).slice(-2);
-      }).join('');
+  var PBKDF2_ITERATIONS = 120000;
+  async function hashPassword(password, salt, iterations) {
+    if (!global.crypto || !global.crypto.subtle) {
+      throw new Error('Este navegador no ofrece cifrado seguro para contraseñas. Usa HTTPS o un navegador actualizado.');
     }
-    // Fallback simple (entornos sin crypto.subtle): FNV-1a + repetición.
-    var h = 2166136261;
-    var s = data + data;
-    for (var i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
-      h = Math.imul(h, 16777619) >>> 0;
-    }
-    return 'fnv' + h.toString(16);
+    var enc = new TextEncoder();
+    var key = await global.crypto.subtle.importKey('raw', enc.encode(String(password)), 'PBKDF2', false, ['deriveBits']);
+    var bits = await global.crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(String(salt)), iterations: iterations || PBKDF2_ITERATIONS },
+      key, 256
+    );
+    return Array.prototype.map.call(new Uint8Array(bits), function (b) {
+      return ('00' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+  /* Hash antiguo (SHA-256 con sal): solo para migrar cuentas ya registradas. */
+  async function legacyHash(password, salt) {
+    var buf = await global.crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + password));
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ('00' + b.toString(16)).slice(-2);
+    }).join('');
   }
 
   function validateEmail(email) {
@@ -124,12 +153,12 @@
     email = String(email || '').trim().toLowerCase();
     if (name.length < 2) throw new Error('Escribe tu nombre (mínimo 2 letras).');
     if (!validateEmail(email)) throw new Error('Escribe un correo válido, p. ej. tu@correo.com.');
-    if (String(password || '').length < 6) throw new Error('La contraseña necesita al menos 6 caracteres.');
+    if (String(password || '').length < 8) throw new Error('La contraseña necesita al menos 8 caracteres.');
     if (findUser(email)) throw new Error('Ya existe una cuenta con ese correo. Inicia sesión.');
-    var salt = uid();
+    var salt = randomToken(16);
     var user = {
       id: uid(), name: name, email: email, provider: 'local',
-      salt: salt, passHash: await hashPassword(password, salt),
+      salt: salt, passHash: 'pbkdf2$' + PBKDF2_ITERATIONS + '$' + salt + '$' + (await hashPassword(password, salt)),
       createdAt: Date.now()
     };
     saveUser(user);
@@ -147,8 +176,23 @@
       }
       throw new Error('No existe una cuenta con ese correo.');
     }
-    var hash = await hashPassword(password, user.salt);
-    if (hash !== user.passHash) throw new Error('Contraseña incorrecta.');
+    var stored = String(user.passHash || '');
+    var ok = false;
+    var legacy = stored.indexOf('pbkdf2$') !== 0;
+    if (!legacy) {
+      var parts = stored.split('$');
+      ok = timingSafeEqual(await hashPassword(password, parts[2], parseInt(parts[1], 10) || PBKDF2_ITERATIONS), parts[3] || '');
+    } else if (global.crypto && global.crypto.subtle) {
+      ok = timingSafeEqual(await legacyHash(password, user.salt), stored);
+    }
+    if (!ok) throw new Error('Correo o contraseña incorrectos.');
+    if (legacy) {
+      // Migración transparente: se pasa el hash antiguo a PBKDF2.
+      var ns = randomToken(16);
+      user.salt = ns;
+      user.passHash = 'pbkdf2$' + PBKDF2_ITERATIONS + '$' + ns + '$' + (await hashPassword(password, ns));
+      saveUser(user);
+    }
     setSession(user.id);
     migrateLegacy(user.id);
     return user;
@@ -162,6 +206,8 @@
     try { localStorage.setItem(GOOGLE_CID_KEY, String(cid || '').trim()); } catch (e) {}
   }
 
+  /* Se conserva solo por compatibilidad: decodificar un JWT sin verificar
+     su firma NO autentica a nadie. No usarlo para iniciar sesión. */
   function decodeJwtPayload(token) {
     try {
       var part = String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -171,15 +217,23 @@
     } catch (e) { return null; }
   }
 
-  /* Crea (o recupera) la cuenta local a partir del perfil verificado por
-     GIS. OJO: en esta app 100% local el id_token solo se decodifica para
-     mostrar nombre/correo; un despliegue real debe verificarlo en servidor. */
+  /* Crea (o recupera) la cuenta local a partir del perfil de Google
+     devuelto por Firebase Authentication (auth.currentUser), nunca de un
+     JWT decodificado a mano. Vincular a una cuenta local existente solo
+     se permite si la cuenta de Google trae el correo verificado
+     `email_verified` === true. (Las funciones GIS históricas de abajo ya
+     no las usa la UI; se conservan solo por compatibilidad interna.) */
   function upsertGoogleUser(payload) {
-    var email = String(payload.email || '').toLowerCase();
+    var email = String(payload.email || '').trim().toLowerCase();
+    if (!email || !payload.sub) throw new Error('Google no devolvió un perfil válido.');
+    if (payload.email_verified !== true) throw new Error('Google no ha verificado este correo. Prueba con otra cuenta.');
     var existing = email ? findUser(email) : null;
-    if (existing) {
+    if (existing && existing.provider !== 'guest') {
+      if (existing.provider === 'google' && existing.googleSub && existing.googleSub !== payload.sub) {
+        throw new Error('Esta dirección pertenece a otra cuenta de Google.');
+      }
       existing.provider = 'google';
-      existing.googleSub = payload.sub || '';
+      existing.googleSub = payload.sub;
       if (payload.name && !existing.name) existing.name = payload.name;
       saveUser(existing);
       setSession(existing.id);
@@ -188,7 +242,7 @@
     }
     var user = {
       id: uid(),
-      name: payload.name || email.split('@')[0] || 'Jugador',
+      name: String(payload.name || email.split('@')[0] || 'Jugador').slice(0, 80),
       email: email,
       provider: 'google',
       googleSub: payload.sub || '',
@@ -201,55 +255,15 @@
     return user;
   }
 
-  var gisLoading = null;
-  function loadGoogleScript() {
-    if (global.google && global.google.accounts && global.google.accounts.id) {
-      return Promise.resolve();
-    }
-    if (gisLoading) return gisLoading;
-    gisLoading = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client';
-      s.async = true;
-      s.onload = function () { resolve(); };
-      s.onerror = function () { gisLoading = null; reject(new Error('No se pudo cargar el servicio de Google.')); };
-      document.head.appendChild(s);
-    });
-    return gisLoading;
+    /* Funciones GIS históricas: se retiran a propósito. El callback de GIS
+     entregaba un id_token sin verificar al cliente; aceptarlo habría
+     permitido abrir sesión con cualquier correo falsificando el JWT.
+     El único inicio con Google válido es Firebase (js/firebase-auth.js). */
+  function renderGoogleButton() {
+    return Promise.reject(new Error('El inicio con Google usa Firebase; GIS ya no está disponible.'));
   }
-
-  /* Inicializa GIS y pinta el botón oficial en `container`.
-     onUser(payload) se llama con el perfil decodificado del id_token. */
-  async function renderGoogleButton(container, onUser, onError) {
-    var cid = googleClientId();
-    if (!cid) throw new Error('Falta el Client ID de Google (configúralo en esta ventana).');
-    await loadGoogleScript();
-    container.innerHTML = '';
-    global.google.accounts.id.initialize({
-      client_id: cid,
-      callback: function (response) {
-        var payload = decodeJwtPayload(response.credential || '');
-        if (!payload || !payload.email) {
-          if (onError) onError(new Error('Google no devolvió un perfil válido.'));
-          return;
-        }
-        onUser(payload);
-      },
-      auto_select: false,
-      cancel_on_tap_outside: true
-    });
-    global.google.accounts.id.renderButton(container, {
-      type: 'standard', theme: 'outline', size: 'large',
-      text: 'continue_with', shape: 'pill', width: 320
-    });
-  }
-
-  /* Abre directamente la ventana de cuentas de Google (debe llamarse
-     tras renderGoogleButton, que deja GIS inicializado con el callback). */
-  async function promptGoogle() {
-    await loadGoogleScript();
-    var id = global.google && global.google.accounts && global.google.accounts.id;
-    if (id && id.prompt) id.prompt();
+  function promptGoogle() {
+    return Promise.reject(new Error('El inicio con Google usa Firebase; GIS ya no está disponible.'));
   }
 
   /* ---------- acceso a datos por cuenta (para storage.js) ---------- */
@@ -296,6 +310,7 @@
     login: login,
     guestUser: guestUser,
     users: readUsers,
+    /* compatibilidad con código antiguo (sin Client ID propio: Firebase lo gestiona) */
     googleClientId: googleClientId,
     setGoogleClientId: setGoogleClientId,
     renderGoogleButton: renderGoogleButton,

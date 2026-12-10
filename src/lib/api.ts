@@ -19,14 +19,48 @@ function header(pgn: string, key: string): string | undefined {
   return m?.[1];
 }
 
+const MAX_GAMES_BYTES = 8 * 1024 * 1024;
+const MAX_PGN_CHARS = 500000;
+function truncatePgn(pgn: string): string {
+  if (pgn.length <= MAX_PGN_CHARS) return pgn;
+  const cut = pgn.lastIndexOf('\n', MAX_PGN_CHARS);
+  let body = pgn.slice(0, cut > 0 ? cut : MAX_PGN_CHARS);
+  if (!body.includes('[Result "*"]') && !body.includes('[Result "1-0"]') && !body.includes('[Result "0-1"]')) body += '\n[Result "*"]';
+  return body;
+}
+function safeArchiveUrl(u: string): string | null {
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' && url.hostname === 'api.chess.com' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
 function stripMeta(pgn: string): string {
   return pgn.replace(/\[[^\]]*\]\s*/g, '').trim();
+}
+
+const FETCH_TIMEOUT_MS = 20000;
+export async function fetchWithTimeout(url: string, ms = FETCH_TIMEOUT_MS): Promise<Response> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { signal: ctrl.signal });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') throw new Error('La conexión ha tardado demasiado (timeout).');
+    throw err;
+  } finally {
+    clearTimeout(t);
+  }
+}
+function isChessComArchive(url: string): boolean {
+  return !!safeArchiveUrl(url);
 }
 
 async function fetchLichess(username: string): Promise<{ games: GameSummary[]; ratings: Record<string, number> }> {
   const user = username.trim().toLowerCase();
   if (!user) throw new Error('Escribe un usuario de Lichess.');
-  const res = await fetch(`${LICHESS_HOST}/api/user/${encodeURIComponent(user)}`);
+  const res = await fetchWithTimeout(`${LICHESS_HOST}/api/user/${encodeURIComponent(user)}`);
   if (res.status === 404) throw new Error(`No existe el usuario "${username}" en Lichess.`);
   if (!res.ok) throw new Error('Lichess no respondió. Inténtalo de nuevo en unos segundos.');
   const profile = await res.json();
@@ -36,11 +70,12 @@ async function fetchLichess(username: string): Promise<{ games: GameSummary[]; r
     if (typeof r === 'number') ratings[key] = r;
   }
 
-  const gamesRes = await fetch(
-    `${LICHESS_HOST}/api/games/user/${encodeURIComponent(user)}?max=45&rated=true&perfType=blitz,rapid,classical&clocks=false&evals=false&opening=false`,
+  const gamesRes = await fetchWithTimeout(
+    `${LICHESS_HOST}/api/games/user/${encodeURIComponent(user)}?max=45&rated=true&perfType=blitz,rapid,classical&clocks=false&evals=false&opening=false`, 30000,
   );
   if (!gamesRes.ok) throw new Error('No se pudieron descargar tus partidas de Lichess.');
-  const text = await gamesRes.text();
+  let text = await gamesRes.text();
+  if (text.length > MAX_GAMES_BYTES) text = text.slice(0, MAX_GAMES_BYTES);
   const rawGames = text.split(/\r?\n\r?\n(?=\[Event )/).filter(Boolean);
   const games: GameSummary[] = [];
   for (const raw of rawGames) {
@@ -50,14 +85,14 @@ async function fetchLichess(username: string): Promise<{ games: GameSummary[]; r
     const oppElo = header(raw, isWhite ? 'BlackElo' : 'WhiteElo');
     const game = new Chess();
     try {
-      game.loadPgn(stripMeta(raw));
+      game.loadPgn(stripMeta(truncatePgn(raw)));
     } catch {
       continue;
     }
     if (game.history().length < 6) continue;
     games.push({
       id: header(raw, 'LichessID') ?? `${games.length}`,
-      url: header(raw, 'Site') ?? '',
+      url: header(raw, 'Site') ?? '', // nunca se pinta como href sin validar (safeHttpUrl en la vista)
       pgn: stripMeta(raw),
       color,
       opponent: header(raw, isWhite ? 'Black' : 'White') ?? 'Rival',
@@ -74,7 +109,7 @@ async function fetchLichess(username: string): Promise<{ games: GameSummary[]; r
 async function fetchChessCom(username: string): Promise<{ games: GameSummary[]; ratings: Record<string, number> }> {
   const user = username.trim().toLowerCase();
   if (!user) throw new Error('Escribe un usuario de Chess.com.');
-  const profileRes = await fetch(`${CHESSCOM_HOST}/player/${encodeURIComponent(user)}`);
+  const profileRes = await fetchWithTimeout(`${CHESSCOM_HOST}/player/${encodeURIComponent(user)}`);
   if (profileRes.status === 404) throw new Error(`No existe el usuario "${username}" en Chess.com.`);
   if (!profileRes.ok) throw new Error('Chess.com no respondió. Inténtalo de nuevo en unos segundos.');
   const profile = await profileRes.json();
@@ -85,7 +120,7 @@ async function fetchChessCom(username: string): Promise<{ games: GameSummary[]; 
   if (profile?.ratings?.daily && !ratings.rapid) ratings.classical = profile.ratings.daily;
   const nationalId = profile?.player_id;
 
-  const archivesRes = await fetch(`${CHESSCOM_HOST}/player/${encodeURIComponent(user)}/games/archives`);
+  const archivesRes = await fetchWithTimeout(`${CHESSCOM_HOST}/player/${encodeURIComponent(user)}/games/archives`);
   if (!archivesRes.ok) throw new Error('No se pudieron listar tus partidas de Chess.com.');
   const archives: string[] = (await archivesRes.json())?.archives ?? [];
   const latest = archives.slice(-3).reverse();
@@ -94,7 +129,8 @@ async function fetchChessCom(username: string): Promise<{ games: GameSummary[]; 
   for (const url of latest) {
     if (games.length >= 45) break;
     try {
-      const monthRes = await fetch(url);
+      if (!isChessComArchive(url)) continue;
+      const monthRes = await fetchWithTimeout(url);
       if (!monthRes.ok) continue;
       const month = await monthRes.json();
       const list: any[] = (month?.games ?? []).reverse();
@@ -111,7 +147,7 @@ async function fetchChessCom(username: string): Promise<{ games: GameSummary[]; 
           : 'draw';
         const chess = new Chess();
         try {
-          chess.loadPgn(stripMeta(g.pgn));
+          chess.loadPgn(stripMeta(truncatePgn(g.pgn)));
         } catch {
           continue;
         }

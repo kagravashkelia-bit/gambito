@@ -25,11 +25,19 @@ export function loadProfile(): StyleProfile | null {
 }
 
 export function saveProfile(profile: StyleProfile): void {
-  localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  try {
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  } catch {
+    /* cuota llena o almacenamiento bloqueado */
+  }
 }
 
 export function clearProfile(): void {
-  localStorage.removeItem(PROFILE_KEY);
+  try {
+    localStorage.removeItem(PROFILE_KEY);
+  } catch {
+    /* noop */
+  }
 }
 
 export function loadProgress(): Progress {
@@ -43,7 +51,11 @@ export function loadProgress(): Progress {
 }
 
 export function saveProgress(p: Progress): void {
-  localStorage.setItem(PROGRESS_KEY, JSON.stringify(p));
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(p));
+  } catch {
+    /* noop */
+  }
 }
 
 export function recordTactic(id: string, solved: boolean): Progress {

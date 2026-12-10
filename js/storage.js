@@ -46,20 +46,33 @@
     };
   }
 
+  /* Un perfil corrupto en localStorage (otra versión, edición manual,
+     JSON truncado) no debe tumbar la app con un TypeError al pintar:
+     si no tiene la forma mínima esperada, se trata como «sin perfil». */
+  function isValidProfile(p) {
+    return !!p && typeof p === 'object' &&
+      typeof p.displayName === 'string' && p.displayName.length > 0 &&
+      !!p.scores && typeof p.scores === 'object' &&
+      typeof p.scores.aggression === 'number' &&
+      Array.isArray(p.quirks) && Array.isArray(p.openings);
+  }
   function loadProfile() {
     try {
       var raw = localStorage.getItem(profileKeyFor());
       if (!raw && currentUserId()) raw = localStorage.getItem(PROFILE_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return isValidProfile(parsed) ? parsed : null;
     } catch (e) { return null; }
   }
 
   function saveProfile(profile) {
-    localStorage.setItem(profileKeyFor(), JSON.stringify(profile));
+    try { localStorage.setItem(profileKeyFor(), JSON.stringify(profile)); }
+    catch (e) { /* cuota llena o almacenamiento bloqueado: no rompas la app */ }
   }
 
   function clearProfile() {
-    localStorage.removeItem(profileKeyFor());
+    try { localStorage.removeItem(profileKeyFor()); } catch (e) {}
   }
 
   function loadProgress() {
@@ -77,7 +90,7 @@
   }
 
   function saveProgress(p) {
-    localStorage.setItem(progressKeyFor(), JSON.stringify(p));
+    try { localStorage.setItem(progressKeyFor(), JSON.stringify(p)); } catch (e) {}
   }
 
   function recordTactic(id, solved) {

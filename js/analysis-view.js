@@ -12,6 +12,14 @@
 
   var B = global.Gambito.bits;
   var esc = B.escapeHtml;
+  /* Solo http(s) en href: un PGN puede traer [Site "javascript:..."]
+     y ese valor llega del fichero/la red, nunca de confianza. */
+  function safeHttpUrl(u) {
+    try {
+      var url = new URL(String(u || ''));
+      return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : null;
+    } catch (e) { return null; }
+  }
   var A = global.Gambito.analyze;
   var LABEL = A.LABELS;
 
@@ -113,7 +121,7 @@
 
     var orientation = 'w';
     var board = global.Gambito.board.createBoard(els.board, {
-      fen: result ? result.positions[0] : new Chess().fen(), orientation: orientation, interactive: false
+      fen: result ? result.positions[0] : new global.Chess().fen(), orientation: orientation, interactive: false
     });
 
     /* ---------------- importador ---------------- */
@@ -170,8 +178,10 @@
       if (fileEl) fileEl.addEventListener('change', function () {
         var f = fileEl.files && fileEl.files[0];
         if (!f) return;
+        if (f.size > 2 * 1024 * 1024) { importStatus('', 'El archivo supera 2 MB; pega solo el PGN de una partida.'); return; }
         var reader = new FileReader();
         reader.onload = function () { runAnalysis(String(reader.result || '')); };
+        reader.onerror = function () { importStatus('', 'No pude leer el archivo.'); };
         reader.readAsText(f);
       });
       body.querySelectorAll('[data-game]').forEach(function (btn) {
@@ -225,6 +235,7 @@
         els.importer.hidden = true;
         els.analysis.hidden = false;
         paint();
+        paintActions();
       } catch (err) {
         if (signal.aborted) { importStatus('', ''); }
         else importStatus('', err instanceof Error ? err.message : 'No pude analizar esa partida.');
@@ -236,7 +247,7 @@
     function saveCurrent(pgn) {
       if (!result) return;
       var entry = {
-        pgn: pgn.slice(0, 200000),
+        pgn: String(pgn || '').slice(0, 200000),
         at: Date.now(),
         white: result.headers.white || 'Blancas',
         black: result.headers.black || 'Negras',
@@ -464,7 +475,7 @@
         '<div class="card-title"><span>Otras partidas</span></div>' +
         '<div class="row-actions"><button class="btn ghost" data-act="new-analysis">Analizar otra partida</button>' +
         (result.headers.site
-          ? '<a class="btn ghost" href="' + esc(result.headers.site) + '" target="_blank" rel="noopener">Ver en Lichess ↗</a>'
+          ? '<a class="btn ghost" href="' + esc(safeHttpUrl(result.headers.site) || '#') + '" target="_blank" rel="noopener noreferrer">Ver en Lichess ↗</a>'
           : '') +
         '</div>');
       var b = els['actions-card'].querySelector('[data-act="new-analysis"]');

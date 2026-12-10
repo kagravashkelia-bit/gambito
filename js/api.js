@@ -5,6 +5,28 @@
 
   var LICHESS_HOST = 'https://lichess.org';
   var CHESSCOM_HOST = 'https://api.chess.com/pub';
+  /* Límite de seguridad: un PGN hostil o corrupto no debe poder inundar
+     la memoria ni bloquear el motor. */
+  var MAX_GAMES_BYTES = 8 * 1024 * 1024;
+  var MAX_PGN_CHARS = 500000;
+  function truncatePgn(pgn) {
+    pgn = String(pgn || '');
+    if (pgn.length > MAX_PGN_CHARS) {
+      var cut = pgn.lastIndexOf('\n', MAX_PGN_CHARS);
+      var body = pgn.slice(0, cut > 0 ? cut : MAX_PGN_CHARS);
+      if (body.indexOf('[Result "*"]') < 0 && body.indexOf('[Result "1-0"]') < 0 && body.indexOf('[Result "0-1"]') < 0) {
+        body += '\n[Result "*"]';
+      }
+      return body;
+    }
+    return pgn;
+  }
+  function safeArchiveUrl(u) {
+    try {
+      var url = new URL(String(u || ''));
+      return (url.protocol === 'https:' && url.hostname === 'api.chess.com') ? url.href : null;
+    } catch (e) { return null; }
+  }
   var ChessCtor = global.Chess;
 
   function parseResultForUser(result, color) {
@@ -13,6 +35,21 @@
     var whiteWon = result === '1-0';
     return (whiteWon && color === 'w') || (!whiteWon && color === 'b') ? 'win' : 'loss';
   }
+
+  var FETCH_TIMEOUT_MS = 20000;
+  function fetchWithTimeout(url, ms) {
+    var ctrl = new AbortController();
+    var t = setTimeout(function () { ctrl.abort(); }, ms || FETCH_TIMEOUT_MS);
+    return fetch(url, { signal: ctrl.signal }).then(function (r) {
+      clearTimeout(t);
+      return r;
+    }, function (err) {
+      clearTimeout(t);
+      if (err && err.name === 'AbortError') throw new Error('La conexión ha tardado demasiado (timeout).');
+      throw err;
+    });
+  }
+  function isChessComArchive(url) { return !!safeArchiveUrl(url); }
 
   function header(pgn, key) {
     var m = pgn.match(new RegExp('\\[' + key + ' "([^"]*)"\\]'));
@@ -26,7 +63,7 @@
   async function fetchLichess(username) {
     var user = username.trim().toLowerCase();
     if (!user) throw new Error('Escribe un usuario de Lichess.');
-    var res = await fetch(LICHESS_HOST + '/api/user/' + encodeURIComponent(user));
+    var res = await fetchWithTimeout(LICHESS_HOST + '/api/user/' + encodeURIComponent(user));
     if (res.status === 404) throw new Error('No existe el usuario "' + username + '" en Lichess.');
     if (!res.ok) throw new Error('Lichess no respondió. Inténtalo de nuevo en unos segundos.');
     var profile = await res.json();
@@ -36,12 +73,13 @@
       if (typeof r === 'number') ratings[key] = r;
     });
 
-    var gamesRes = await fetch(
+    var gamesRes = await fetchWithTimeout(
       LICHESS_HOST + '/api/games/user/' + encodeURIComponent(user) +
-      '?max=45&rated=true&perfType=blitz,rapid,classical&clocks=false&evals=true&opening=false'
+      '?max=45&rated=true&perfType=blitz,rapid,classical&clocks=false&evals=true&opening=false', 30000
     );
     if (!gamesRes.ok) throw new Error('No se pudieron descargar tus partidas de Lichess.');
     var text = await gamesRes.text();
+    if (text.length > MAX_GAMES_BYTES) text = text.slice(0, MAX_GAMES_BYTES);
     var rawGames = text.split(/\r?\n\r?\n(?=\[Event )/).filter(Boolean);
     var games = [];
     rawGames.forEach(function (raw) {
@@ -51,12 +89,12 @@
       var userElo = header(raw, isWhite ? 'WhiteElo' : 'BlackElo');
       var oppElo = header(raw, isWhite ? 'BlackElo' : 'WhiteElo');
       var game = new ChessCtor();
-      try { game.loadPgn(stripMeta(raw)); } catch (e) { return; }
+      try { game.loadPgn(stripMeta(truncatePgn(raw))); } catch (e) { return; }
       if (game.history().length < 6) return;
       games.push({
         id: header(raw, 'LichessID') || String(games.length),
         url: header(raw, 'Site') || '',
-        pgn: stripMeta(raw),
+        pgn: stripMeta(truncatePgn(raw)),
         color: color,
         opponent: header(raw, isWhite ? 'Black' : 'White') || 'Rival',
         opponentRating: oppElo ? Number(oppElo) : undefined,
@@ -72,7 +110,7 @@
   async function fetchChessCom(username) {
     var user = username.trim().toLowerCase();
     if (!user) throw new Error('Escribe un usuario de Chess.com.');
-    var profileRes = await fetch(CHESSCOM_HOST + '/player/' + encodeURIComponent(user));
+    var profileRes = await fetchWithTimeout(CHESSCOM_HOST + '/player/' + encodeURIComponent(user));
     if (profileRes.status === 404) throw new Error('No existe el usuario "' + username + '" en Chess.com.');
     if (!profileRes.ok) throw new Error('Chess.com no respondió. Inténtalo de nuevo en unos segundos.');
     var profile = await profileRes.json();
@@ -82,7 +120,7 @@
     if (profile && profile.ratings && profile.ratings.bullet) ratings.bullet = profile.ratings.bullet;
     if (profile && profile.ratings && profile.ratings.daily && !ratings.rapid) ratings.classical = profile.ratings.daily;
 
-    var archivesRes = await fetch(CHESSCOM_HOST + '/player/' + encodeURIComponent(user) + '/games/archives');
+    var archivesRes = await fetchWithTimeout(CHESSCOM_HOST + '/player/' + encodeURIComponent(user) + '/games/archives');
     if (!archivesRes.ok) throw new Error('No se pudieron listar tus partidas de Chess.com.');
     var archivesData = await archivesRes.json();
     var archives = (archivesData && archivesData.archives) || [];
@@ -92,7 +130,8 @@
     for (var a = 0; a < latest.length; a++) {
       if (games.length >= 45) break;
       try {
-        var monthRes = await fetch(latest[a]);
+        if (!isChessComArchive(latest[a])) continue;
+        var monthRes = await fetchWithTimeout(latest[a]);
         if (!monthRes.ok) continue;
         var month = await monthRes.json();
         var list = ((month && month.games) || []).slice().reverse();
@@ -110,12 +149,12 @@
           if (g.white && g.white.result === 'win') result = color === 'w' ? 'win' : 'loss';
           else if (g.black && g.black.result === 'win') result = color === 'b' ? 'win' : 'loss';
           var chess = new ChessCtor();
-          try { chess.loadPgn(stripMeta(g.pgn)); } catch (e) { continue; }
+          try { chess.loadPgn(stripMeta(truncatePgn(g.pgn))); } catch (e) { continue; }
           if (chess.history().length < 6) continue;
           games.push({
             id: g.uuid || g.url || String(games.length),
             url: g.url || '',
-            pgn: stripMeta(g.pgn),
+            pgn: stripMeta(truncatePgn(g.pgn)),
             color: color,
             opponent: isWhite ? ((g.black && g.black.username) || 'Rival') : ((g.white && g.white.username) || 'Rival'),
             opponentRating: isWhite ? (g.black && g.black.rating) : (g.white && g.white.rating),
@@ -151,10 +190,11 @@
   async function fetchLichessGame(input) {
     var id = lichessIdFrom(input);
     if (!id) throw new Error('Pega un enlace de Lichess (p. ej. https://lichess.org/AbCd1234) o su ID de 8 caracteres.');
-    var res = await fetch(LICHESS_HOST + '/api/game/export/' + encodeURIComponent(id) + '?evals=true&literate=false');
+    var res = await fetchWithTimeout(LICHESS_HOST + '/api/game/export/' + encodeURIComponent(id) + '?evals=true&literate=false', 30000);
     if (res.status === 404) throw new Error('No existe la partida "' + id + '" en Lichess (¿es privada?).');
     if (!res.ok) throw new Error('Lichess no respondió. Inténtalo de nuevo en unos segundos.');
     var pgn = await res.text();
+    pgn = truncatePgn(pgn);
     if (!pgn || pgn.indexOf('[Event') !== 0) throw new Error('Lichess no devolvió el PGN de esa partida.');
     return pgn;
   }

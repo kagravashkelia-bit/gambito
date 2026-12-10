@@ -67,7 +67,8 @@
       name: u.displayName || '',
       email: u.email || '',
       picture: u.photoURL || '',
-      sub: u.uid || ''
+      sub: u.uid || '',
+      email_verified: u.emailVerified === true
     };
   }
 
