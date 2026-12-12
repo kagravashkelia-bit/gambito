@@ -66,7 +66,7 @@
       { key: 'solidity', label: 'Solidez' },
       { key: 'risk', label: 'Riesgo' }
     ];
-    var cx = size / 2, cy = size / 2, radius = size * 0.33;
+    var cx = size / 2, cy = size / 2, radius = size * 0.29;
     function angle(i) { return (Math.PI * 2 * i) / axes.length - Math.PI / 2; }
     function point(i, value) {
       var r = (value / 100) * radius;
@@ -74,7 +74,9 @@
     }
     var polygon = axes.map(function (a, i) { return point(i, scores[a.key]); }).join(' ');
     var rings = [25, 50, 75, 100];
-    var html = '<svg viewBox="0 0 ' + size + ' ' + size + '" class="radar" role="img" aria-label="Perfil de estilo">';
+    /* viewBox con margen lateral: sin el, la etiqueta derecha (Apertura)
+       se recortaba en el borde. */
+    var html = '<svg viewBox="-16 -8 ' + (size + 32) + ' ' + (size + 16) + '" class="radar" role="img" aria-label="Perfil de estilo">';
     rings.forEach(function (r) {
       var pts = axes.map(function (_, i) {
         var a = angle(i);
@@ -94,7 +96,7 @@
     });
     axes.forEach(function (a, i) {
       var ang = angle(i);
-      var lx = cx + Math.cos(ang) * (radius + 26);
+      var lx = cx + Math.cos(ang) * (radius + 24);
       var ly = cy + Math.sin(ang) * (radius + 22);
       var anchor = Math.abs(lx - cx) < 8 ? 'middle' : lx > cx ? 'start' : 'end';
       html += '<text x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '" class="radar-label" text-anchor="' + anchor +

@@ -12,7 +12,7 @@ const AXES: Array<{ key: keyof StyleScores; label: string }> = [
 export function Radar({ scores, size = 300 }: { scores: StyleScores; size?: number }) {
   const cx = size / 2;
   const cy = size / 2;
-  const radius = size * 0.33;
+  const radius = size * 0.29;
   const angle = (i: number) => (Math.PI * 2 * i) / AXES.length - Math.PI / 2;
 
   const point = (i: number, value: number) => {
@@ -24,7 +24,8 @@ export function Radar({ scores, size = 300 }: { scores: StyleScores; size?: numb
   const rings = [25, 50, 75, 100];
 
   return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="radar" role="img" aria-label="Perfil de estilo">
+    // viewBox con margen lateral: sin el, la etiqueta derecha (Apertura) se recortaba.
+    <svg viewBox={`-16 -8 ${size + 32} ${size + 16}`} className="radar" role="img" aria-label="Perfil de estilo">
       {rings.map((r) => (
         <polygon
           key={r}
@@ -55,7 +56,7 @@ export function Radar({ scores, size = 300 }: { scores: StyleScores; size?: numb
       })}
       {AXES.map((a, i) => {
         const ang = angle(i);
-        const lx = cx + Math.cos(ang) * (radius + 26);
+        const lx = cx + Math.cos(ang) * (radius + 24);
         const ly = cy + Math.sin(ang) * (radius + 22);
         return (
           <text

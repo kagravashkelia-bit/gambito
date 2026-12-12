@@ -6,9 +6,11 @@
   'use strict';
 
   var FILES = 'abcdefgh';
-  var GLYPH_W = { p: '♙', n: '♘', b: '♗', r: '♖', q: '♕', k: '♔' };
-  var GLYPH_B = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
-  function glyphFor(color, type) { return color === 'w' ? GLYPH_W[type] : GLYPH_B[type]; }
+  /* Glifo relleno para ambos colores: el color (marfil/negro) y el contorno
+     los pone CSS (.piece-w/.piece-b en styles.css), asi las piezas blancas
+     no se lavan sobre las casillas claras y usan la misma fuente. */
+  var GLYPH = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
+  function glyphFor(color, type) { return GLYPH[type]; }
 
   function createBoard(container, opts) {
     var options = {

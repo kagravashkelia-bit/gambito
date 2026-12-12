@@ -3,15 +3,10 @@ import { Chess } from 'chess.js';
 import type { Color } from '../lib/types';
 
 const FILES = 'abcdefgh';
-const GLYPH_W: Record<string, string> = {
-  p: '♙',
-  n: '♘',
-  b: '♗',
-  r: '♖',
-  q: '♕',
-  k: '♔',
-};
-const GLYPH_B: Record<string, string> = {
+// Glifo relleno para ambos colores: el color (marfil/negro) y el contorno
+// los pone CSS (.piece-w/.piece-b), asi las blancas no se lavan sobre
+// las casillas claras. Igual que GLYPH en js/board.js.
+const GLYPH: Record<string, string> = {
   p: '♟',
   n: '♞',
   b: '♝',
@@ -19,7 +14,7 @@ const GLYPH_B: Record<string, string> = {
   q: '♛',
   k: '♚',
 };
-const glyphFor = (color: string, type: string) => (color === 'w' ? GLYPH_W[type] : GLYPH_B[type]);
+const glyphFor = (_color: string, type: string) => GLYPH[type];
 
 interface Props {
   fen: string;
