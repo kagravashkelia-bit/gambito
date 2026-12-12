@@ -4,7 +4,13 @@
   'use strict';
 
   var firebaseConfig = {
-    // ← pega aquí tu firebaseConfig (apiKey, authDomain, projectId, ...)
+    apiKey: "AIzaSyCS3ZoQUKGdFN04oCMwQAEd0UqR4gMV_0w",
+    authDomain: "gambito-86abb.firebaseapp.com",
+    projectId: "gambito-86abb",
+    storageBucket: "gambito-86abb.firebasestorage.app",
+    messagingSenderId: "838625171685",
+    appId: "1:838625171685:web:01f23e4782156d44f8dc0c",
+    measurementId: "G-X946K9HE83"
   };
 
   global.Gambito = global.Gambito || {};
