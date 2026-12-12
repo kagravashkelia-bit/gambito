@@ -18,11 +18,8 @@ python -m http.server 8123
 - Las cuentas locales (correo + contraseña) e invitados funcionan sin ningún servidor:
   los datos viven en `localStorage` por cuenta.
 - **Continuar con Google** usa Firebase Authentication (`signInWithPopup`): al pulsar el
-  botón se abre directamente la ventana de cuentas de Google. Solo hay que hacer una
-  configuración única: crear el proyecto en
-  [console.firebase.google.com](https://console.firebase.google.com), activar el
-  proveedor Google en Autenticación y pegar el `firebaseConfig` en
-  [`js/google-config.js`](js/google-config.js). La guía paso a paso está en ese archivo.
+  botón se abre directamente la ventana de cuentas de Google. La configuración del
+  proyecto vive en [`js/google-config.js`](js/google-config.js).
 
 ## Análisis de partidas
 

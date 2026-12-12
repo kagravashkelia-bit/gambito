@@ -1806,18 +1806,6 @@ h1, h2, h3 {
   background: #f2f2f2;
 }
 
-.google-setup {
-  margin-top: 14px;
-}
-
-.google-steps {
-  margin: 10px 0 4px 20px;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-  font-size: 0.92rem;
-}
-
 /* ---------- análisis de partida ---------- */
 
 .analysis-board-row {

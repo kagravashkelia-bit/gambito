@@ -1,11 +1,5 @@
 /* Inicio de sesión con Google vía Firebase Authentication.
-   Firebase crea solo el Client ID de Google al activar el proveedor
-   Google en la consola, así que el desarrollador solo pega su
-   `firebaseConfig` en js/google-config.js (una vez) y a partir de ahí
-   cualquier visitante pulsa «Continuar con Google» y se le abre
-   directamente la ventana oficial de cuentas de Google (popup).
-   Sin config, esta capa no hace nada y la ventana de cuentas muestra
-   la guía de instalación única. */
+   La configuración vive en js/google-config.js. */
 (function (global) {
   'use strict';
 

@@ -33,7 +33,6 @@
       '<div data-role="msg"></div>' +
       '<div class="account-divider"><span>o continúa con</span></div>' +
       '<div data-role="google"></div>' +
-      '<div data-role="google-setup"></div>' +
       '<p class="fineprint">Las cuentas de correo se guardan solo en este navegador (contraseña con hash). ' +
       'El inicio de sesión con Google lo valida Google a través de Firebase.</p>' +
       '<div class="row-actions center"><button class="btn ghost small" data-act="guest">Seguir como invitado</button></div>' +
@@ -48,7 +47,6 @@
     var nameEl = overlay.querySelector('[data-role="name"]');
     var submit = overlay.querySelector('[data-role="submit"]');
     var googleSlot = overlay.querySelector('[data-role="google"]');
-    var googleSetup = overlay.querySelector('[data-role="google-setup"]');
     var tabs = overlay.querySelectorAll('[data-mode]');
 
     function say(text, isError) {
@@ -98,15 +96,8 @@
     });
 
     /* --- Google (Firebase) ---
-       El botón «Continuar con Google» abre DIRECTAMENTE la ventana oficial
-       de cuentas de Google (popup de Firebase Authentication). Para ello el
-       desarrollador pega UNA SOLA VEZ su firebaseConfig en
-       js/google-config.js (Firebase crea solo el Client ID de Google al
-       activar el proveedor; ver ese archivo). A partir de ahí, cualquier
-       visitante solo pulsa el botón. Si aún no hay config embebida, el
-       mismo botón despliega la guía de instalación única (solo la necesita
-       el desarrollador; los visitantes no tienen que hacer nada). */
-    var FIREBASE_CONSOLE = 'https://console.firebase.google.com';
+       El botón abre la ventana oficial de cuentas de Google.
+       La configuración vive en js/google-config.js. */
     var G_LOGO =
       '<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">' +
       '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
@@ -121,7 +112,6 @@
 
     function paintGoogle() {
       googleSlot.innerHTML = '';
-      googleSetup.innerHTML = '';
       var fa = firebaseAuth();
       var configured = fa && fa.hasConfig();
       googleSlot.innerHTML =
@@ -130,42 +120,26 @@
       googleSlot.querySelector('[data-act="google"]').addEventListener('click', async function () {
         say('');
         if (!configured) {
-          paintGoogleSetup();
+          say('El inicio con Google todavía no está disponible.', true);
           return;
         }
         try {
           var profile = await fa.signInWithGoogle();
-          if (!profile) return; // popup cerrado/cancelado por el usuario
+          if (!profile) return;
           if (!profile.email) {
             say('Google no devolvió un correo válido.', true);
             return;
           }
           finish(accounts.upsertGoogleUser(profile));
         } catch (err) {
-          var msgText = err && err.message ? err.message : 'No se pudo abrir Google.';
-          say(msgText, true);
+          var code = err && err.code ? String(err.code) : '';
+          var text = 'No se pudo abrir la ventana de Google. Inténtalo de nuevo.';
+          if (code === 'auth/unauthorized-domain') text = 'Este dominio no está autorizado para entrar con Google.';
+          else if (code === 'auth/operation-not-allowed') text = 'El inicio con Google no está activo todavía.';
+          else if (code === 'auth/popup-blocked') text = 'Tu navegador bloqueó la ventana de Google. Permítela e inténtalo de nuevo.';
+          say(text, true);
         }
       });
-    }
-
-    function paintGoogleSetup() {
-      googleSetup.innerHTML =
-        '<div class="google-setup card-soft">' +
-        '<p><strong>Solo el desarrollador, una sola vez:</strong> para que este botón abra la ventana de ' +
-        'cuentas de Google directamente, hay que registrar la web en Firebase (gratis, ~2 minutos). ' +
-        'Los visitantes no tienen que hacer nada de esto.</p>' +
-        '<ol class="google-steps">' +
-        '<li><a href="' + FIREBASE_CONSOLE + '" target="_blank" rel="noopener">Crea un proyecto en Firebase</a>.</li>' +
-        '<li>En el proyecto: Autenticación → «Empezar» → «Sign-in method» → activa el proveedor ' +
-        '<strong>Google</strong> → Guardar (Firebase crea solo el Client ID; no hay que tocar Google Cloud).</li>' +
-        '<li>Engranaje → «Configuración del proyecto» → «Tus aplicaciones» → Web (&lt;/&gt;) → copia el ' +
-        '<code class="mono">firebaseConfig</code> y pégalo en <code class="mono">js/google-config.js</code>.</li>' +
-        '<li>Sube la web: desde entonces, un clic aquí abre la ventana de cuentas de Google.</li>' +
-        '</ol>' +
-        '<p class="fineprint">Esa configuración no es secreta (es pública por diseño): la seguridad la ponen ' +
-        'el dominio autorizado y las reglas de Firebase. Es exactamente lo que hacen todas las páginas con ' +
-        '«Entrar con Google», hecho una única vez por el desarrollador.</p>' +
-        '</div>';
     }
     paintGoogle();
 
