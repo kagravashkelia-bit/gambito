@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- La app servida es una sola página en la raíz del sitio (index.html);
+     no hay rutas adicionales que indexar. Se publica tal cual desde
+     public/ (el workflow copia public/. a _site/). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://kagravashkelia-bit.github.io/gambito/</loc>
+    <lastmod>2026-12-12</lastmod>
+  </url>
+</urlset>

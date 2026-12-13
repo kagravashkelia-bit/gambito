@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Preparar el sitio
         run: |
@@ -35,16 +35,20 @@ jobs:
           cp -r public/. _site/
           touch _site/.nojekyll
 
+      # Sin enablement a propósito: esa opción exige un token distinto de
+      # GITHUB_TOKEN (ver inputs de configure-pages) y con el token por defecto
+      # la creación del sitio falla con "Resource not accessible by integration"
+      # — así murieron los runs de cfc28ab, 184ae29 y 9d315ff. Pages ya quedó
+      # activado una sola vez con scripts/enable-pages.ps1; sin enablement este
+      # paso solo lee los metadatos del sitio y no puede fallar de esa forma.
       - name: Configurar Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
+        uses: actions/configure-pages@v6
 
       - name: Subir el artefacto
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
 
       - name: Desplegar
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
