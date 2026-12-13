@@ -1,0 +1,5 @@
+# Binarios vendorizados de Stockfish: sin conversión de fin de línea
+# (en Windows, autocrlf alteraría los hashes de js/engine/NOTICE.txt).
+js/engine/stockfish-19-lite-single.js binary
+js/engine/stockfish-19-lite-single.wasm binary
+*.wasm binary

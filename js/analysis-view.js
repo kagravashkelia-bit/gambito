@@ -1,8 +1,9 @@
 /* Vista «Análisis de partida» (estilo Lichess).
    - Importa: PGN pegado, archivo .pgn, enlace/ID de Lichess o una de tus
      últimas partidas de tu perfil (las descargadas de tu cuenta).
-   - Si el PGN trae [%eval] de Lichess, usa esas evaluaciones; si no,
-     analiza con el motor local.
+   - Analiza siempre con Stockfish 19 lite (js/engine/, en un Worker) a la
+     profundidad elegida por el usuario (14..30, por defecto 18), aunque el
+     PGN traiga [%eval] de Lichess: manda la profundidad seleccionada.
    - Muestra: barra de evaluación, tablero navegable, lista de jugadas con
      clasificación (Libro/Buena/Imprecisión/Error/Grave), gráfica de
      evaluación, precisión y CPL por jugador, mejor jugada y momento clave.
@@ -52,6 +53,7 @@
 
     var result = opts.result || null;         // análisis ya calculado
     var ply = result ? result.totalPlies : 0; // posición actual (0..totalPlies)
+    var currentPgn = '';                      // PGN en pantalla (para reanalizar)
     var analyzing = false;
     var statusMsg = '';
     var errorMsg = '';
@@ -60,9 +62,15 @@
       '<div class="view analysis-view">' +
       B.sectionHead('Análisis de partida', 'Analiza una partida como en Lichess') +
       '<p class="view-intro">Pega un PGN, sube un archivo <span class="mono">.pgn</span>, pega el enlace de una ' +
-      'partida de Lichess o elige una de las tuyas. Si la partida trae las evaluaciones <span class="mono">[%eval]</span> ' +
-      'de Lichess se usan tal cual; si no, la analiza el motor local de Gambito. En ambos casos verás ' +
-      'clasificación de jugadas, precisión y centipeones perdidos por jugador.</p>' +
+      'partida de Lichess o elige una de las tuyas. La analiza <strong>Stockfish 19 lite</strong> en tu navegador, ' +
+      'a la profundidad que elijas abajo. Verás clasificación de jugadas, precisión y centipeones perdidos por jugador.</p>' +
+
+      '<div class="card depth-bar"><div class="depth-bar-main">' +
+      '<label>Profundidad de análisis</label>' +
+      '<input type="range" min="14" max="30" step="1" value="18" data-role="depth-range" aria-label="Profundidad de análisis (14 a 30)">' +
+      '<output data-role="depth-val">18</output>' +
+      '<span class="mono muted">Stockfish 19 lite</span></div>' +
+      '<p class="fineprint depth-hint" data-role="depth-hint"></p></div>' +
 
       '<div data-role="importer" hidden>' +
       B.card(
@@ -115,7 +123,7 @@
     ['importer', 'src-body', 'import-status', 'analysis', 'top-avatar', 'top-name', 'top-sub', 'top-acc',
      'bottom-avatar', 'bottom-name', 'bottom-sub', 'bottom-acc', 'eval-fill', 'eval-val', 'board',
      'ply-label', 'chart', 'eval-head', 'result-card', 'move-detail', 'moves-card', 'key-card',
-     'actions-card', 'saved-wrap'].forEach(function (k) {
+     'actions-card', 'saved-wrap', 'depth-range', 'depth-val', 'depth-hint'].forEach(function (k) {
       els[k] = container.querySelector('[data-role="' + k + '"]');
     });
 
@@ -123,6 +131,35 @@
     var board = global.Gambito.board.createBoard(els.board, {
       fen: result ? result.positions[0] : new global.Chess().fen(), orientation: orientation, interactive: false
     });
+
+    /* Profundidad elegida (14..30, defecto 18); se recuerda entre visitas
+       y se guarda con cada análisis para reabrirlo tal cual. */
+    var DEPTH_KEY = 'gambito.analysisDepth';
+    var selectedDepth = (function () {
+      try {
+        var savedDepth = parseInt(global.localStorage.getItem(DEPTH_KEY), 10);
+        return isNaN(savedDepth) ? A.DEFAULT_DEPTH : A.normalizeDepth(savedDepth);
+      } catch (e) { return A.DEFAULT_DEPTH; }
+    })();
+    function depthHint(d) {
+      if (d <= 15) return 'Rápido: tardas poco por jugada, pero el motor ve menos lejos.';
+      if (d <= 20) return 'Equilibrio recomendado: análisis sólido sin esperar demasiado.';
+      if (d <= 24) return 'Profundo: una partida larga puede tardar varios minutos. Puedes cancelar cuando quieras.';
+      return 'Muy profundo: en el medio juego cada posición puede llevar minutos. Ármate de paciencia (o cancela).';
+    }
+    function paintDepth() {
+      els['depth-range'].value = selectedDepth;
+      els['depth-val'].textContent = selectedDepth;
+      els['depth-hint'].textContent = depthHint(selectedDepth);
+      var rb = container.querySelector('[data-act="reanalyze"]');
+      if (rb) rb.textContent = 'Reanalizar a profundidad ' + selectedDepth;
+    }
+    els['depth-range'].addEventListener('input', function () {
+      selectedDepth = A.normalizeDepth(els['depth-range'].value);
+      paintDepth();
+      try { global.localStorage.setItem(DEPTH_KEY, String(selectedDepth)); } catch (e) {}
+    });
+    paintDepth();
 
     /* ---------------- importador ---------------- */
     var srcMode = 'pgn';
@@ -136,11 +173,10 @@
       } else if (srcMode === 'lichess') {
         html = '<form data-role="lichess-form" class="connect-form"><input data-role="lichess-url" placeholder="https://lichess.org/AbCd1234 (o el ID de 8 caracteres)" aria-label="Enlace o ID de Lichess">' +
           '<button class="btn primary" data-role="lichess-go">Traer de Lichess</button></form>' +
-          '<p class="fineprint">Se descarga con <span class="mono">evals=true</span>: si Lichess ya analizó esa partida, verás su ' +
-          'clasificación (Libro / Buena / Imprecisión / Error / Grave) y su precisión sin gastar tu motor local.</p>';
+          '<p class="fineprint">Se descarga solo el PGN: lo analiza Stockfish 19 lite en tu navegador, a la profundidad elegida arriba.</p>';
       } else if (srcMode === 'file') {
         html = '<input type="file" data-role="file" accept=".pgn,.txt,text/plain" class="file-input">' +
-          '<p class="fineprint">El primer juego del archivo se analiza entero. Si el archivo trae [%eval], se usan.</p>';
+          '<p class="fineprint">El primer juego del archivo se analiza entero con Stockfish 19 lite a la profundidad elegida arriba; si trae [%eval], se ignoran.</p>';
       } else {
         if (userGames && userGames.length) {
           html = '<div class="tactic-list">' + userGames.slice(0, 12).map(function (g, i) {
@@ -149,7 +185,7 @@
             return '<button class="tactic-row" data-game="' + i + '"><span>' + esc((g.white || 'Blancas') + ' — ' + (g.black || 'Negras')) +
               '</span><span class="mono muted">' + esc(g.result || '') + ' · ' + esc(g.opponent || '') + '</span></button>';
           }).join('') + '</div>' +
-            '<p class="fineprint">Partidas descargadas al conectar tu cuenta. Pide evals=false: se analizarán con el motor local.</p>';
+            '<p class="fineprint">Partidas descargadas al conectar tu cuenta. Se analizarán con Stockfish 19 lite a la profundidad elegida arriba.</p>';
         } else {
           html = '<p class="muted">Todavía no hay partidas guardadas en esta cuenta. Conecta o cambia tu cuenta ' +
             'de Lichess/Chess.com en «Mi perfil» y vuelve: las últimas 45 aparecerán aquí.</p>';
@@ -166,7 +202,7 @@
       var lf = body.querySelector('[data-role="lichess-form"]');
       if (lf) lf.addEventListener('submit', async function (e) {
         e.preventDefault();
-        importStatus('Descargando de Lichess (con evaluaciones)…', '');
+        importStatus('Descargando de Lichess…', '');
         try {
           var pgn = await global.Gambito.api.fetchLichessGame(body.querySelector('[data-role="lichess-url"]').value);
           runAnalysis(pgn, true);
@@ -200,13 +236,18 @@
       });
     });
 
-    function importStatus(status, error) {
+    function importStatus(status, error, showCancel) {
       statusMsg = status || '';
       errorMsg = error || '';
       var html = '';
-      if (statusMsg) html += '<div class="status"><span class="spinner"></span>' + esc(statusMsg) + '</div>';
+      if (statusMsg) {
+        html += '<div class="status"><span class="spinner"></span><span>' + esc(statusMsg) + '</span>' +
+          (showCancel ? '<button type="button" class="btn ghost small push-right" data-act="cancel-analysis">Cancelar</button>' : '') + '</div>';
+      }
       if (errorMsg) html += '<p class="error">' + esc(errorMsg) + '</p>';
       els['import-status'].innerHTML = html;
+      var cancelBtn = els['import-status'].querySelector('[data-act="cancel-analysis"]');
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { if (abort) abort.abort(); });
     }
 
     var DEMO_PGN = '[Event "Ejemplo rápido"]\n[White "Tú"]\n[Black "Rival"]\n[Result "1-0"]\n\n' +
@@ -216,21 +257,25 @@
       if (analyzing) return;
       pgn = String(pgn || '').trim();
       if (!pgn) { importStatus('', 'Pega un PGN, sube un archivo o indica una partida.'); return; }
+      currentPgn = pgn;
       analyzing = true;
+      els['depth-range'].disabled = true;
       if (abort) abort.abort();
       abort = new AbortController();
       var signal = abort.signal;
-      importStatus('Analizando con el motor local…' + (fromLichess ? ' (si Lichess ya trajo [%eval], se usará eso)' : ''), '');
+      var depth = selectedDepth;
+      importStatus('Cargando ' + A.ENGINE_NAME + ' y analizando a profundidad ' + depth + '…', '', true);
       try {
         result = await A.analyzePgn(pgn, {
+          depth: depth,
           signal: signal,
           onProgress: function (done, total) {
-            importStatus('Analizando jugada ' + done + ' de ' + total + '…', '');
+            importStatus(A.ENGINE_NAME + ' · profundidad ' + depth + ': posición ' + done + ' de ' + total + '…', '', true);
           }
         });
         ply = 0;
         orientation = 'w';
-        importStatus('Análisis listo: ' + result.totalPlies + ' jugadas' + (result.hasLichessEvals ? ' con evaluaciones de Lichess.' : ' con motor local.'), '');
+        importStatus('Análisis listo: ' + result.totalPlies + ' jugadas con ' + A.ENGINE_NAME + ' (profundidad ' + result.depth + ').', '');
         saveCurrent(pgn);
         els.importer.hidden = true;
         els.analysis.hidden = false;
@@ -241,6 +286,7 @@
         else importStatus('', err instanceof Error ? err.message : 'No pude analizar esa partida.');
       } finally {
         analyzing = false;
+        els['depth-range'].disabled = false;
       }
     }
 
@@ -255,7 +301,9 @@
         plies: result.totalPlies,
         whiteAcc: result.white.accuracy,
         blackAcc: result.black.accuracy,
-        source: result.hasLichessEvals ? 'lichess' : 'local'
+        source: 'stockfish',
+        depth: result.depth,
+        engine: result.engineName
       };
       var list = global.Gambito.accounts.data.loadAnalyses(userId);
       list.unshift(entry);
@@ -271,12 +319,14 @@
         '<div class="tactic-list">' + list.map(function (e, i) {
           return '<button class="tactic-row" data-saved="' + i + '"><span>' + esc(e.white) + ' — ' + esc(e.black) +
             ' <span class="mono muted">(' + esc(e.result || '*') + ' · ' + e.plies + ' jugadas)</span></span>' +
-            '<span class="mono muted">Prec. ' + e.whiteAcc + '% / ' + e.blackAcc + '% · ' + (e.source === 'lichess' ? 'Lichess' : 'Local') + '</span></button>';
+            '<span class="mono muted">Prec. ' + e.whiteAcc + '% / ' + e.blackAcc + '% · ' + (e.source === 'stockfish' ? 'Stockfish 19 lite · prof. ' + (e.depth || '—') : (e.source === 'lichess' ? 'Lichess' : 'Local')) + '</span></button>';
         }).join('') + '</div>';
       els['saved-wrap'].querySelectorAll('[data-saved]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var e = list[Number(btn.getAttribute('data-saved'))];
-          if (e) runAnalysis(e.pgn);
+          if (!e) return;
+          if (e.depth) { selectedDepth = A.normalizeDepth(e.depth); paintDepth(); }
+          runAnalysis(e.pgn);
         });
       });
     }
@@ -326,7 +376,7 @@
 
       var moveNo = ply === 0 ? 'Posición inicial' : Math.ceil(ply / 2) + (ply % 2 ? '.' : '…') + ' ' + result.moves[ply - 1].san;
       els['ply-label'].textContent = 'Jugada ' + ply + ' de ' + result.totalPlies + (last ? ' · ' + moveNo : '');
-      els['eval-head'].textContent = headerLine() || (result.hasLichessEvals ? 'Evaluaciones de Lichess' : 'Motor local de Gambito');
+      els['eval-head'].textContent = headerLine() || (A.ENGINE_NAME + ' · profundidad ' + result.depth);
 
       paintChart();
       paintResultCard();
@@ -361,8 +411,7 @@
         '<text x="' + (W - 4) + '" y="14" fill="#b8a888" font-size="11" text-anchor="end">Blancas</text>' +
         '<text x="' + (W - 4) + '" y="' + (H - 6) + '" fill="#b8a888" font-size="11" text-anchor="end">Negras</text>' +
         '</svg>' +
-        '<p class="muted axis-note">Eje vertical ±6,0 (saturado). ' +
-        (result.hasLichessEvals ? 'Evaluaciones [%eval] servidas por Lichess.' : 'Evaluaciones del motor local (profundidad 2).') + '</p>';
+        '<p class="muted axis-note">Eje vertical ±6,0 (saturado). Evaluaciones de ' + A.ENGINE_NAME + ' a profundidad ' + result.depth + '.</p>';
     }
 
     function sideRow(name, elo, side, color) {
@@ -378,9 +427,7 @@
         sideRow(h.white || 'Blancas', h.whiteElo, result.white, 'w') +
         sideRow(h.black || 'Negras', h.blackElo, result.black, 'b') +
         '<p class="fineprint gap-top-sm">' +
-        (result.hasLichessEvals
-          ? 'Evaluaciones traídas de Lichess ([%eval]). Precisión y clasificación calculadas con el mismo criterio de caída de probabilidad de victoria que usa Lichess.'
-          : 'Sin [%eval] en el PGN: análisis con el motor local de Gambito (profundidad 2). Descarga la partida desde Lichess con evals para ver el análisis del servidor.') +
+        'Análisis con ' + A.ENGINE_NAME + ' a profundidad ' + result.depth + ', en tu navegador. Precisión y clasificación: caída de probabilidad de victoria entre la mejor jugada del motor y la jugada realizada.' +
         '</p>');
     }
 
@@ -394,9 +441,13 @@
       var p = result.perPly[ply - 1];
       var lab = LABEL[p.label];
       var move = result.moves[ply - 1];
-      var bestTxt = p.bestSan
-        ? (p.bestSan === p.san ? 'La jugada jugada era la mejor según el motor.' : 'La mejor era <strong>' + esc(p.bestSan) + '</strong>.')
-        : (result.hasLichessEvals ? 'Lichess no incluye la mejor jugada en el PGN; se clasifica solo por la caída de evaluación.' : '');
+      var bestTxt = '';
+      if (p.bestSan) {
+        bestTxt = p.bestSan === p.san
+          ? 'La jugada jugada era la mejor según ' + A.ENGINE_NAME + '.'
+          : 'La mejor era <strong>' + esc(p.bestSan) + '</strong>.' +
+            (p.pvSan && p.pvSan.length ? ' Línea principal: <span class="mono">' + esc(p.pvSan.slice(0, 8).join(' ')) + '</span>.' : '');
+      }
       var desc = {
         brilliant: 'La mejor jugada y además sacrifica material: brillante.',
         best: 'Coincide con la mejor jugada del motor.',
@@ -412,7 +463,8 @@
         '<div class="mini-stats"><span>Evaluación ' + fmtEval(p.evalAfter) + '</span>' +
         '<span>Prob. blancas ' + p.winAfter + '%</span>' +
         '<span>CPL ' + p.cpl + ' cp</span>' +
-        '<span>Caída ' + p.drop + '%</span></div>' +
+        '<span>Caída ' + p.drop + '%</span>' +
+        '<span>Profundidad ' + (p.depthReached || result.depth) + '</span></div>' +
         (bestTxt ? '<p class="card-text gap-top-sm">' + bestTxt + '</p>' : '') +
         (move.captured ? '<p class="muted">Captura: ' + esc(move.san) + '.</p>' : ''));
     }
@@ -475,6 +527,7 @@
       els['actions-card'].innerHTML = B.card(
         '<div class="card-title"><span>Otras partidas</span></div>' +
         '<div class="row-actions"><button class="btn ghost" data-act="new-analysis">Analizar otra partida</button>' +
+        (currentPgn ? '<button class="btn ghost" data-act="reanalyze">Reanalizar a profundidad ' + selectedDepth + '</button>' : '') +
         (result.headers.site
           ? '<a class="btn ghost" href="' + esc(safeHttpUrl(result.headers.site) || '#') + '" target="_blank" rel="noopener noreferrer">Ver en Lichess ↗</a>'
           : '') +
@@ -487,6 +540,8 @@
         paintImporter();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
+      var rb = els['actions-card'].querySelector('[data-act="reanalyze"]');
+      if (rb) rb.addEventListener('click', function () { runAnalysis(currentPgn); });
     }
 
     /* navegación */

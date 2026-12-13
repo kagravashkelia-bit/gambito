@@ -39,11 +39,11 @@ await page.keyboard.press('Enter');
 await sleep(1500);
 const ses3 = await page.evaluate(() => document.querySelector('.side-account-line')?.textContent.trim() || '(sin bloque)');
 console.log('tras salir sesión:', ses2, '| tras login:', ses3);
-// análisis rápido demo local
+// análisis demo con Stockfish 19 lite a la profundidad por defecto (18)
 await page.evaluate(() => document.querySelector('[data-nav="analysis"]')?.click());
 await sleep(700);
 await page.evaluate(() => document.querySelector('[data-act="run-demo"]')?.click());
-await sleep(9000); // motor local 26 jugadas ~5s
+await page.waitForFunction(() => document.querySelector('[data-role="result-card"]')?.textContent.includes('Stockfish 19 lite'), { timeout: 180000, polling: 500 }); // 26 jugadas a profundidad 18: ~10-30s según la máquina
 const st = await page.evaluate(() => ({
   board: !!document.querySelector('.analysis-view .board'),
   ply: document.querySelector('[data-role="ply-label"]')?.textContent || '',

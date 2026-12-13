@@ -190,10 +190,9 @@
     return platform === 'lichess' ? fetchLichess(username) : fetchChessCom(username);
   }
 
-  /* Descarga UNA partida de Lichess por ID o URL. Pide evals=true para que
-     el PGN traiga [%eval] por jugada (análisis del servidor de Lichess),
-     igual que en lichess.org. La API de /api/games/user no acepta evals
-     en lote; este endpoint sí: /api/game/export/<id>?evals=true */
+  /* Descarga UNA partida de Lichess por ID o URL. Solo hace falta el PGN:
+     el análisis lo hace Stockfish 19 lite en el navegador (js/analyze.js),
+     a la profundidad elegida, así que no se piden evals al servidor. */
   function lichessIdFrom(input) {
     var s = String(input || '').trim();
     var m = s.match(/lichess\.org\/(?:game\/)?([A-Za-z0-9]{8,})/);
@@ -205,7 +204,7 @@
   async function fetchLichessGame(input) {
     var id = lichessIdFrom(input);
     if (!id) throw new Error('Pega un enlace de Lichess (p. ej. https://lichess.org/AbCd1234) o su ID de 8 caracteres.');
-    var res = await fetchWithTimeout(LICHESS_HOST + '/api/game/export/' + encodeURIComponent(id) + '?evals=true&literate=false', 30000);
+    var res = await fetchWithTimeout(LICHESS_HOST + '/api/game/export/' + encodeURIComponent(id) + '?evals=false&literate=false', 30000);
     if (res.status === 404) throw new Error('No existe la partida "' + id + '" en Lichess (¿es privada?).');
     if (!res.ok) throw new Error('Lichess no respondió. Inténtalo de nuevo en unos segundos.');
     var pgn = await res.text();

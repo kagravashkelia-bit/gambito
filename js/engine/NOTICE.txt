@@ -1,0 +1,20 @@
+Stockfish 19 lite (single-threaded WebAssembly) — js/engine/
+
+Files (copied unmodified from the npm package `stockfish@19.0.2`,
+bin/stockfish-19-lite-single.js and bin/stockfish-19-lite-single.wasm,
+https://github.com/nmrugg/stockfish.js, tag v19.0.2):
+
+  stockfish-19-lite-single.js   sha256 2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c
+  stockfish-19-lite-single.wasm sha256 ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de
+
+Stockfish.js is (c) 2026 Chess.com, LLC and the Stockfish developers.
+License: GPLv3 — see Copying.txt in this folder.
+Corresponding source: https://github.com/nmrugg/stockfish.js (tag v19.0.2)
+and https://github.com/official-stockfish/Stockfish, including the lite
+NNUE network nn-61e7af4bb97d embedded in the .wasm build.
+
+The single-threaded lite build is used deliberately: the multi-threaded
+build needs cross-origin isolation (COOP/COEP headers), which static
+hosting such as GitHub Pages cannot send. The loader expects the .wasm
+next to the .js (it derives the .wasm URL from the worker script URL),
+so both files must stay side by side in this folder.

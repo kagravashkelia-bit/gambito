@@ -1960,6 +1960,44 @@ h1, h2, h3 {
   margin: 8px 0;
 }
 
+/* Selector de profundidad del análisis (Stockfish 19 lite, 14..30) */
+.depth-bar {
+  margin-bottom: 18px;
+}
+
+.depth-bar-main {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.depth-bar-main input[type='range'] {
+  flex: 1 1 220px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.depth-bar-main input[type='range']:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.depth-bar-main output {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent);
+  min-width: 2ch;
+  text-align: center;
+}
+
+.depth-hint {
+  margin: 8px 0 0;
+}
+
 /* --- Utilidades sin estilos inline (para poder retirar 'unsafe-inline'
    de la CSP: S5734). Anchos de barra cuantizados a pasos de 5%: basta
    para porcentajes y deja fuera valores dinámicos arbitrarios. --- */
